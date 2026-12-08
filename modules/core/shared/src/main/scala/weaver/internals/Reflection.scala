@@ -13,7 +13,7 @@ private[weaver] object Reflection {
       loader: ClassLoader)(
       implicit A: ClassTag[A],
       C: ClassTag[C]): A => C = {
-    val found = linking(qualifiedName) {
+    val found = linkageErrorAsException(qualifiedName) {
       Reflect.lookupInstantiatableClass(qualifiedName, loader)
     }
     found match {
@@ -45,25 +45,23 @@ private[weaver] object Reflection {
       loader: ClassLoader): Any = {
     val moduleName = qualifiedName + "$"
 
-    val found = linking(moduleName) {
+    val found = linkageErrorAsException(moduleName) {
       Reflect.lookupLoadableModuleClass(moduleName, loader)
     }
     found match {
       case None =>
         throw new Exception(s"Could not load object $moduleName")
           with NoStackTrace
-      case Some(cls) => linking(moduleName)(cls.loadModule())
+      case Some(cls) => linkageErrorAsException(moduleName)(cls.loadModule())
     }
   }
 
   /**
-   * A class that loads but cannot be linked, such as a suite whose parent class
-   * is missing from the classpath, fails with a LinkageError. Effect runtimes
-   * treat that as fatal and stop, which leaves the build tool waiting for
-   * results that never come. It is a broken suite, not a broken JVM, so it
-   * fails the suite instead.
+   * A suite that cannot be linked, such as one whose parent is missing from the
+   * classpath, throws a LinkageError. Effect runtimes treat that as fatal and
+   * stop, so it is rethrown as an Exception that fails only this suite.
    */
-  private def linking[A](name: String)(load: => A): A =
+  private def linkageErrorAsException[A](name: String)(load: => A): A =
     try load
     catch {
       case e: LinkageError =>

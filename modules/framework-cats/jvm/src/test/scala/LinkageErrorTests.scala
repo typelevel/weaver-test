@@ -26,18 +26,13 @@ object LinkageErrorTests extends SimpleIOSuite {
       } else super.loadClass(name, resolve)
 
     private def classBytes(name: String): Array[Byte] = {
-      val in =
-        parentLoader.getResourceAsStream(name.replace('.', '/') + ".class")
-      val out = new java.io.ByteArrayOutputStream
-      val buf = new Array[Byte](4096)
-      try {
-        var n = in.read(buf)
-        while (n >= 0) {
-          out.write(buf, 0, n)
-          n = in.read(buf)
-        }
-      } finally in.close()
-      out.toByteArray
+      val file  = parentLoader.getResource(name.replace('.', '/') + ".class")
+      val conn  = file.openConnection()
+      val bytes = new Array[Byte](conn.getContentLength)
+      val in    = new java.io.DataInputStream(conn.getInputStream)
+      try in.readFully(bytes)
+      finally in.close()
+      bytes
     }
   }
 
